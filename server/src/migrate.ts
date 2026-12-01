@@ -1,9 +1,12 @@
 import { readdir, readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { sql } from './db.js';
 
-const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
+// src/ altından (geliştirme) ya da dist/src/ altından (derlenmiş) çalışabilir
+const here = path.dirname(fileURLToPath(import.meta.url));
+const dir = process.env.MIGRATIONS_DIR ?? [path.join(here, '..', 'migrations'), path.join(here, '..', '..', 'migrations')].find((d) => existsSync(d))!;
 
 export async function migrate() {
   await sql`create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())`;

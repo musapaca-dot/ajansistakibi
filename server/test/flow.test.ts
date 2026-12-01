@@ -56,11 +56,12 @@ test('müşteri, marka ve iş numarası', async () => {
   const j1 = await api('admin@ajans.test', 'POST', '/jobs', { brandId, title: 'Yılbaşı filmi', jobType: 'tv_filmi', dueDate: due });
   assert.equal(j1.status, 200, j1.raw);
   jobId = j1.body.id; jobNo = j1.body.jobNo;
-  assert.match(jobNo, new RegExp(`^BOY-BYN-${due.slice(0, 4)}-001$`));
+  assert.match(jobNo, new RegExp(`^BOY-BYN-${today().slice(0, 4)}-001$`));
   const j2 = await api('admin@ajans.test', 'POST', '/jobs', { brandId, title: 'Sosyal Aralık', jobType: 'sosyal_aylik', dueDate: due });
   assert.match(j2.body.jobNo, /-002$/);
   const tasks = await api('admin@ajans.test', 'GET', `/jobs/${jobId}/tasks`);
   assert.equal(tasks.body.length, 10, 'TV filmi şablonu 10 görev açmalı');
+  assert.ok(tasks.body.every((t: { dueDate: string }) => t.dueDate >= today()), 'şablon tarihleri geçmişte olmamalı');
   const dup = await api('admin@ajans.test', 'POST', '/clients', { name: 'Başka', code: 'BOY' });
   assert.equal(dup.status, 409);
 });

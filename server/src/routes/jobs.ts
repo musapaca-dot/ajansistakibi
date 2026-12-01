@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { sql } from '../db.js';
 import { requireRole, STAFF, PLANNERS, notFound, forbidden } from '../lib/auth.js';
 import { JOB_TYPES, STAGES } from '../lib/templates.js';
-import { addDays } from '../lib/dates.js';
+import { addDays, today } from '../lib/dates.js';
 import { notify, mentionedUserIds } from '../lib/notify.js';
 
 const briefSchema = z.object({
@@ -75,7 +75,8 @@ const routes: FastifyPluginAsync = async (app) => {
     if (!JOB_TYPES[b.jobType]) throw notFound('İş tipi');
     const [brand] = await sql`select client_id from brands where id = ${b.brandId}`;
     if (!brand) throw notFound('Marka');
-    const year = b.dueDate ? Number(b.dueDate.slice(0, 4)) : new Date().getFullYear();
+    const t = today();
+    const year = Number(t.slice(0, 4));
     const jobNo = await nextJobNo(brand.clientId, b.brandId, year);
     const ownerId = b.ownerId ?? req.user.id;
     const job = await sql.begin(async (tx) => {
@@ -88,9 +89,10 @@ const routes: FastifyPluginAsync = async (app) => {
       await tx`insert into job_members ${tx(members.map((userId) => ({ jobId: j.id, userId })))}`;
       const tpl = JOB_TYPES[b.jobType].tasks;
       if (tpl.length) {
-        await tx`insert into tasks ${tx(tpl.map((t, i) => ({
-          jobId: j.id, title: t.title, estimateHours: t.hours, position: i,
-          dueDate: b.dueDate ? addDays(b.dueDate, -t.daysBeforeDue) : null, createdBy: req.user.id,
+        await tx`insert into tasks ${tx(tpl.map((tp, i) => ({
+          jobId: j.id, title: tp.title, estimateHours: tp.hours, position: i,
+          // Geçmişe düşen şablon tarihleri bugüne çekilir
+          dueDate: b.dueDate ? [addDays(b.dueDate, -tp.daysBeforeDue), t].sort()[1] : null, createdBy: req.user.id,
         })))}`;
       }
       return j;

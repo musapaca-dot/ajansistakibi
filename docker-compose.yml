@@ -1,0 +1,48 @@
+# Ofis sunucusu veya bulut VM'de: `docker compose up -d`
+# Dosyaları S3 uyumlu depoda tutmak için: `docker compose --profile minio up -d` ve .env içinde STORAGE=s3
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ajans
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ajans}
+      POSTGRES_DB: ajans
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ajans"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://ajans:${DB_PASSWORD:-ajans}@db:5432/ajans
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      - uploads:/data/uploads
+
+  minio:
+    profiles: ["minio"]
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-ajans}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-ajans-minio-sifre}
+    volumes:
+      - minio:/data
+    ports:
+      - "9001:9001"
+
+volumes:
+  db:
+  uploads:
+  minio:
