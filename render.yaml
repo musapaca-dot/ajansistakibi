@@ -1,0 +1,37 @@
+# Render Blueprint: Render panelinde "New > Blueprint" ile bu depo seçilince
+# uygulama + PostgreSQL Frankfurt bölgesinde kurulur.
+services:
+  - type: web
+    name: ajans-is-takibi
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: uploads
+      mountPath: /data
+      sizeGB: 10
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ajans-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: NODE_ENV
+        value: production
+      - key: STORAGE
+        value: local
+      - key: PUBLIC_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+
+databases:
+  - name: ajans-db
+    region: frankfurt
+    plan: basic-256mb
+    databaseName: ajans
+    user: ajans
