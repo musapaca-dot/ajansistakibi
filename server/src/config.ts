@@ -2,9 +2,10 @@ export const config = {
   port: Number(process.env.PORT ?? 3000),
   databaseUrl: process.env.DATABASE_URL ?? 'postgres://ajans:ajans@localhost:5432/ajans',
   jwtSecret: process.env.JWT_SECRET ?? 'gelistirme-icin-degistirin',
-  publicUrl: process.env.PUBLIC_URL ?? 'http://localhost:5173',
-  // Dosya deposu: 'local' (sunucu diski) veya 's3' (AWS S3, Cloudflare R2, MinIO)
-  storage: (process.env.STORAGE ?? 'local') as 'local' | 's3',
+  // Render, RENDER_EXTERNAL_URL değişkenini kendisi verir
+  publicUrl: process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173',
+  // Dosya deposu: 'local' (sunucu diski), 's3' (AWS S3, Cloudflare R2, MinIO) ya da 'db' (PostgreSQL içinde)
+  storage: (process.env.STORAGE ?? 'local') as 'local' | 's3' | 'db',
   uploadDir: process.env.UPLOAD_DIR ?? './uploads',
   s3: {
     endpoint: process.env.S3_ENDPOINT,

@@ -1,16 +1,15 @@
-# Render Blueprint: Render panelinde "New > Blueprint" ile bu depo seçilince
-# uygulama + PostgreSQL Frankfurt bölgesinde kurulur.
+# Render Blueprint (ücretsiz deneme kurulumu)
+# Render panelinde: New > Blueprint > bu depo. Kurulum sırasında ADMIN_EMAIL ve ADMIN_PASSWORD sorulur.
+# Ücretsiz planda kalıcı disk olmadığı için dosyalar veritabanında tutulur (STORAGE=db).
+# Kalıcı kullanıma geçerken: plan'ları starter / basic-256mb yapın, STORAGE=local ve bir disk ekleyin
+# ya da STORAGE=s3 ile Cloudflare R2 / AWS S3 kullanın.
 services:
   - type: web
     name: ajans-is-takibi
     runtime: docker
     region: frankfurt
-    plan: starter
+    plan: free
     healthCheckPath: /api/health
-    disk:
-      name: uploads
-      mountPath: /data
-      sizeGB: 10
     envVars:
       - key: DATABASE_URL
         fromDatabase:
@@ -21,17 +20,21 @@ services:
       - key: NODE_ENV
         value: production
       - key: STORAGE
-        value: local
-      - key: PUBLIC_URL
-        sync: false
+        value: db
+      - key: MAX_UPLOAD_MB
+        value: "50"
+      - key: PILOT_SEED
+        value: "true"
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      - key: ADMIN_NAME
+        value: Musa
 
 databases:
   - name: ajans-db
     region: frankfurt
-    plan: basic-256mb
+    plan: free
     databaseName: ajans
     user: ajans

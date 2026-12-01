@@ -1,9 +1,10 @@
 import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import path from 'node:path';
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 import { S3Client, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { config } from '../config.js';
+import { sql } from '../db.js';
 
 export interface Storage {
   put(key: string, body: Buffer, mime: string): Promise<void>;
@@ -45,5 +46,19 @@ class S3Storage implements Storage {
   }
 }
 
-export const storage: Storage = config.storage === 's3' ? new S3Storage() : new LocalStorage(config.uploadDir);
+// Ücretsiz planlarda kalıcı disk yoksa dosyalar PostgreSQL'de tutulur. Küçük ekipler ve deneme içindir.
+class DbStorage implements Storage {
+  async put(key: string, body: Buffer, mime: string) {
+    await sql`insert into file_blobs (key, mime, data) values (${key}, ${mime}, ${body})
+              on conflict (key) do update set data = excluded.data, mime = excluded.mime`;
+  }
+  async get(key: string) {
+    const [r] = await sql`select data from file_blobs where key = ${key}`;
+    if (!r) throw Object.assign(new Error('Dosya bulunamadı'), { statusCode: 404 });
+    return Readable.from(r.data as Buffer);
+  }
+}
+
+export const storage: Storage =
+  config.storage === 's3' ? new S3Storage() : config.storage === 'db' ? new DbStorage() : new LocalStorage(config.uploadDir);
 export { readFile };
