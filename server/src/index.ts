@@ -6,14 +6,29 @@ import { sql } from './db.js';
 
 await migrate();
 
-// İlk kurulum: hiç kullanıcı yoksa ortam değişkenlerinden bir yönetici aç
-const [{ n }] = await sql`select count(*)::int as n from users`;
-if (n === 0 && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
-  await sql`insert into users ${sql({
-    email: process.env.ADMIN_EMAIL.toLowerCase(), name: process.env.ADMIN_NAME ?? 'Yönetici', role: 'admin',
-    passwordHash: await bcrypt.hash(process.env.ADMIN_PASSWORD, 10),
-  })}`;
-  console.log(`İlk yönetici oluşturuldu: ${process.env.ADMIN_EMAIL}`);
+// Yönetici hesabı: ADMIN_EMAIL ve ADMIN_PASSWORD verilmişse ve bu e-postada kullanıcı yoksa yönetici açılır.
+// ADMIN_RESET_PASSWORD=true ise var olan hesabın şifresi ADMIN_PASSWORD'e sıfırlanır ve hesap yönetici yapılır.
+const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+const adminPassword = process.env.ADMIN_PASSWORD;
+if (adminEmail && adminPassword) {
+  if (adminPassword.length < 8) {
+    console.warn('ADMIN_PASSWORD en az 8 karakter olmalı; yönetici hesabı oluşturulmadı.');
+  } else {
+    const [existing] = await sql`select id from users where lower(email) = ${adminEmail}`;
+    if (!existing) {
+      await sql`insert into users ${sql({
+        email: adminEmail, name: process.env.ADMIN_NAME ?? 'Yönetici', role: 'admin',
+        passwordHash: await bcrypt.hash(adminPassword, 10),
+      })}`;
+      console.log(`Yönetici oluşturuldu: ${adminEmail}`);
+    } else if (process.env.ADMIN_RESET_PASSWORD === 'true') {
+      await sql`update users set password_hash = ${await bcrypt.hash(adminPassword, 10)}, role = 'admin', active = true where id = ${existing.id}`;
+      console.log(`Yönetici şifresi sıfırlandı: ${adminEmail}`);
+    }
+  }
+} else {
+  const [{ n }] = await sql`select count(*)::int as n from users`;
+  if (n === 0) console.warn('Henüz kullanıcı yok. Giriş için ADMIN_EMAIL ve ADMIN_PASSWORD ortam değişkenlerini tanımlayıp yeniden başlatın.');
 }
 
 // Pilot kurulum: departmanlar ve Boyner müşterisi (yalnızca hiç müşteri yoksa)
